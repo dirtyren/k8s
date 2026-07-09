@@ -4,7 +4,7 @@
 set -eo pipefail
 
 # Default Prometheus/VictoriaMetrics endpoint url
-DEFAULT_PROM_URL="https://vmselect-merchant-journey.vtex.systems/select/0/prometheus"
+DEFAULT_PROM_URL="http://localhost:8428"
 
 # Use the first positional argument if provided; otherwise, use the default
 PROM_URL="${1:-$DEFAULT_PROM_URL}"
