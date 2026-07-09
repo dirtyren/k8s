@@ -3,30 +3,70 @@
 # Exit immediately if a command exits with a non-zero status
 set -eo pipefail
 
-# Default Prometheus/VictoriaMetrics endpoint url (mock default)
+# Default configurations
 DEFAULT_PROM_URL="http://localhost:8428"
-DEFAULT_LIMIT=5
+DEFAULT_LIMIT=10
+SHOW_VALUES=true
 
-# Use the first positional argument if provided; otherwise, use the default
-PROM_URL="${1:-$DEFAULT_PROM_URL}"
-PROM_URL="${PROM_URL%/}"
-
-# Use the second positional argument if provided for the top metrics limit; otherwise, default to 5
-LIMIT="${2:-$DEFAULT_LIMIT}"
-
-# Print help/usage if --help or -h is passed
-if [[ "$1" == "-h" || "$1" == "--help" ]]; then
-  echo "Usage: $0 [prometheus_url] [limit]"
+# Help message
+show_help() {
+  echo "Usage: $0 [options] [prometheus_url]"
   echo ""
   echo "Finds the top N highest-cardinality metrics in the last 2 minutes"
-  echo "and retrieves the active label names for each of those metrics."
+  echo "and retrieves active label names (and optionally unique value counts) for each."
+  echo ""
+  echo "Options:"
+  echo "  -l, --limit <num>      Number of top high-cardinality metrics to analyze. (Default: $DEFAULT_LIMIT)"
+  echo "  -n, --no-values        Disable querying unique value counts per label (much faster)."
+  echo "  -h, --help             Show this help message."
   echo ""
   echo "Arguments:"
-  echo "  prometheus_url  Optional. The target base URL. Defaults to:"
-  echo "                  $DEFAULT_PROM_URL"
-  echo "  limit           Optional. Number of top high-cardinality metrics to analyze. Defaults to: $DEFAULT_LIMIT"
+  echo "  prometheus_url         Optional. The target base URL. Defaults to: $DEFAULT_PROM_URL"
   exit 0
-fi
+}
+
+# Parse options
+PROM_URL=""
+LIMIT="$DEFAULT_LIMIT"
+
+while [[ $# -gt 0 ]]; do
+  case "$1" in
+    -h|--help)
+      show_help
+      ;;
+    -l|--limit)
+      if [[ -n "$2" && "$2" =~ ^[0-9]+$ ]]; then
+        LIMIT="$2"
+        shift 2
+      else
+        echo "Error: --limit requires a numeric value." >&2
+        exit 1
+      fi
+      ;;
+    -n|--no-values)
+      SHOW_VALUES=false
+      shift
+      ;;
+    -*)
+      echo "Error: Unknown option $1" >&2
+      echo "Run '$0 --help' for usage." >&2
+      exit 1
+      ;;
+    *)
+      if [[ -z "$PROM_URL" ]]; then
+        PROM_URL="$1"
+        shift
+      else
+        echo "Error: Multiple URL arguments provided." >&2
+        exit 1
+      fi
+      ;;
+  esac
+done
+
+# Fallback to default URL if not specified
+PROM_URL="${PROM_URL:-$DEFAULT_PROM_URL}"
+PROM_URL="${PROM_URL%/}"
 
 # Ensure jq is installed
 if ! command -v jq &>/dev/null; then
@@ -45,7 +85,12 @@ END_TIME=$(date +%s)
 START_TIME=$((END_TIME - 120))
 
 echo -e "\033[1;34m[*] Analyzing top $LIMIT high-cardinality metrics from:\033[0m $PROM_URL" >&2
-echo -e "\033[1;30m[*] Range: last 2 minutes ($START_TIME to $END_TIME)\033[0m\n" >&2
+echo -e "\033[1;30m[*] Range: last 2 minutes ($START_TIME to $END_TIME)\033[0m" >&2
+if [ "$SHOW_VALUES" = true ]; then
+  echo -e "\033[1;30m[*] Unique value lookup: enabled (making inner queries)\033[0m\n" >&2
+else
+  echo -e "\033[1;30m[*] Unique value lookup: disabled (listing keys only)\033[0m\n" >&2
+fi
 
 # 1. Fetch TSDB status stats to identify the highest cardinality metrics
 TSDB_RESPONSE=$(curl -s -f -G "$PROM_URL/api/v1/status/tsdb" \
@@ -96,12 +141,16 @@ echo "$METRICS_DATA" | while read -r row; do
     else
       # Loop through each label key and find its unique values count for this metric
       for label in $LABELS; do
-        VAL_COUNT=$(curl -s -f -G "$PROM_URL/api/v1/label/$label/values" \
-          --data-urlencode "match[]=$METRIC_NAME" \
-          --data-urlencode "start=$START_TIME" \
-          --data-urlencode "end=$END_TIME" | jq -r '.data | length' 2>/dev/null || echo "0")
-        
-        printf "   ├── %-30s (unique values: \033[1;32m%s\033[0m)\n" "$label" "$VAL_COUNT"
+        if [ "$SHOW_VALUES" = true ]; then
+          VAL_COUNT=$(curl -s -f -G "$PROM_URL/api/v1/label/$label/values" \
+            --data-urlencode "match[]=$METRIC_NAME" \
+            --data-urlencode "start=$START_TIME" \
+            --data-urlencode "end=$END_TIME" | jq -r '.data | length' 2>/dev/null || echo "0")
+          
+          printf "   ├── %-30s (unique values: \033[1;32m%s\033[0m)\n" "$label" "$VAL_COUNT"
+        else
+          printf "   ├── %s\n" "$label"
+        fi
       done
     fi
   else
