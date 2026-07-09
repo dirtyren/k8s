@@ -8,6 +8,7 @@ A collection of lightweight, high-utility scripts for managing, inspecting, and 
 .
 └── utils/
     ├── nodepool-allocation.sh  # Inspects workloads running on nodes of a Karpenter NodePool
+    ├── metric-cardinality.sh   # Analyzes and lists metric cardinality in descending order
     └── README.md               # Detailed User Guide for nodepool-allocation.sh
 ```
 
@@ -20,6 +21,11 @@ This utility allows cluster operators to inspect which workloads (Deployments, S
 Rather than just listing raw pods, it trace-resolves parent controller references (e.g. mapping `ReplicaSet` owners back to their parent `Deployment`), giving you a high-level logical view of your resource allocation.
 
 For full details on how to configure and run this utility, check out the **[Nodepool Allocation User Guide](utils/README.md)**.
+
+### 📈 Metric Cardinality Analyzer (`utils/metric-cardinality.sh`)
+
+This utility retrieves TSDB status statistics from Prometheus/VictoriaMetrics and lists the cardinality (active unique series count) for all metrics over the last 2 minutes, ordered from highest to lowest. It is helpful for detecting high-cardinality spikes in real-time.
+
 
 ## Quick Start
 
