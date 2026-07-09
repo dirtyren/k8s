@@ -9,6 +9,7 @@ A collection of lightweight, high-utility scripts for managing, inspecting, and 
 └── utils/
     ├── nodepool-allocation.sh  # Inspects workloads running on nodes of a Karpenter NodePool
     ├── metric-cardinality.sh   # Analyzes and lists metric cardinality in descending order
+    ├── top-metrics-labels.sh   # Finds top high-cardinality metrics and lists their active labels
     └── README.md               # Detailed User Guide for nodepool-allocation.sh
 ```
 
@@ -25,6 +26,11 @@ For full details on how to configure and run this utility, check out the **[Node
 ### 📈 Metric Cardinality Analyzer (`utils/metric-cardinality.sh`)
 
 This utility retrieves TSDB status statistics from Prometheus/VictoriaMetrics and lists the cardinality (active unique series count) for all metrics over the last 2 minutes, ordered from highest to lowest. It is helpful for detecting high-cardinality spikes in real-time.
+
+### 🏷️ Top Metrics Label Inspector (`utils/top-metrics-labels.sh`)
+
+This utility identifies the top $N$ highest-cardinality metrics (highest unique active time series count) from Prometheus/VictoriaMetrics, and retrieves the complete set of active label keys for each of these metrics. It is extremely useful for debugging high cardinality sources.
+
 
 
 ## Quick Start
