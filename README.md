@@ -29,7 +29,12 @@ This utility retrieves TSDB status statistics from Prometheus/VictoriaMetrics an
 
 ### 🏷️ Top Metrics Label Inspector (`utils/top-metrics-labels.sh`)
 
-This utility identifies the top $N$ highest-cardinality metrics (highest unique active time series count) from Prometheus/VictoriaMetrics, and retrieves the complete set of active label keys for each of these metrics. It is extremely useful for debugging high cardinality sources.
+This utility identifies the top $N$ highest-cardinality metrics (highest unique active time series count) from Prometheus/VictoriaMetrics, and retrieves the complete set of active label keys for each of these metrics, along with unique values counts.
+
+It supports options to configure limit size and toggle unique values lookups:
+- `-l, --limit <num>`: Limit of top metrics to inspect (defaults to `10`).
+- `-n, --no-values`: Disable querying unique value counts per label (extremely fast mode).
+
 
 
 
