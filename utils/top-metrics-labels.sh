@@ -88,14 +88,22 @@ echo "$METRICS_DATA" | while read -r row; do
     --data-urlencode "end=$END_TIME" || true)
 
   if [ -n "$LABEL_RESPONSE" ]; then
-    # Parse the response and format label keys as indented bullet points
-    echo "$LABEL_RESPONSE" | jq -r '
-      if .status == "success" and (.data | length > 0) then
-        .data[] | "   ├── \(.)"
-      else
-        "   └── (No active labels found)"
-      end
-    '
+    # Extract label keys from the response
+    LABELS=$(echo "$LABEL_RESPONSE" | jq -r 'if .status == "success" then .data[] else empty end')
+    
+    if [ -z "$LABELS" ]; then
+      echo "   └── (No active labels found)"
+    else
+      # Loop through each label key and find its unique values count for this metric
+      for label in $LABELS; do
+        VAL_COUNT=$(curl -s -f -G "$PROM_URL/api/v1/label/$label/values" \
+          --data-urlencode "match[]=$METRIC_NAME" \
+          --data-urlencode "start=$START_TIME" \
+          --data-urlencode "end=$END_TIME" | jq -r '.data | length' 2>/dev/null || echo "0")
+        
+        printf "   ├── %-30s (unique values: \033[1;32m%s\033[0m)\n" "$label" "$VAL_COUNT"
+      done
+    fi
   else
     echo "   └── (Error fetching labels)"
   fi
